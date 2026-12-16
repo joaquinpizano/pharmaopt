@@ -76,13 +76,40 @@ bundle limit. Review the current [function limits](https://vercel.com/docs/funct
 and [Next.js tracing guidance](https://nextjs.org/docs/app/api-reference/config/next-config-js/output)
 when creating the Vercel project. No deployment was performed.
 
-Dependency review: production audit reports zero vulnerabilities after updating
-`csv-parse` to 7.0.3 and overriding Next.js's nested PostCSS to 8.5.32. Vitest
-was updated to 4.1.11. The full audit still reports eight moderate development
-dependency findings through minimatch and the lint/test dependency chain; there
-are no remaining high or critical findings. Keep development/test servers local
-and revisit these advisories during the next tooling upgrade. Normal usage runs
-`vitest run`, not a publicly reachable test UI.
+## Sharing and release checks
+
+For Windows, extract the entire PharmaOpt source ZIP to a writable folder,
+install Node.js 22 LTS with npm and double-click Launch PharmaOpt.bat.
+First launch requires internet for npm ci. Keep this development server local.
+Other systems can run npm ci, npm run build and npm start -- -H 127.0.0.1
+from web. The included cohort needs no Python installation or remote database.
+
+The plan CSV summarizes the full cohort cutoff and hypothetical costs.
+Explorer CSV includes only checked NDCs across pages and filters, in check
+order. Model changes clear checks. Import NDC as text in spreadsheets.
+Formula-like text receives a protective apostrophe. Saved settings stay in
+this browser on this origin. Checks and searches are never saved as settings.
+Search terms travel in request URLs, so avoid patient or confidential data.
+
+For an approved preview, sign in at https://vercel.com/login with GitHub,
+complete verification and authorize the pharmaopt repository. Use the settings
+above with the approved web revision. The default main branch lacks web/.
+Alternatively run npx vercel login then, from web, npx vercel (only after
+approval). Confirm preview protection before sharing. Check /api/health,
+the first and repeated /api/packages requests, both models, concurrent searches,
+logs, peak memory and downloads on mobile before production promotion.
+Confirm the gzip URL returns 404. Share the production URL after approval.
+
+[Vercel Hobby](https://vercel.com/docs/plans/hobby) is for personal,
+noncommercial use and offers [2 GB functions](https://vercel.com/docs/functions/configuring-functions/memory).
+[Render Free](https://render.com/docs/free) supports Node with root web,
+build npm ci && npm run build and start npm start -- -H 0.0.0.0.
+Its [512 MB allocation](https://render.com/pricing) leaves less headroom
+during CSV parsing. After 15 idle minutes wake-up can take about a minute.
+Recheck terms and quotas before release.
+
+On December 16, 2026 both npm audit and npm audit --omit=dev reported zero
+findings after compatible lockfile updates. Repeat both for each release.
 
 ## Brand assets
 

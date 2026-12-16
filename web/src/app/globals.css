@@ -163,3 +163,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   h1 { font-size: 47px; }
   .footer { display: block; }
 }
+
+.table-tools button:disabled { opacity: .6; cursor: not-allowed; }
+.table-wrap input[type=checkbox] { width: 24px; height: 24px; accent-color: var(--teal); }
+.search input, .planner-result, .card { min-width: 0; }
+.detail-item { overflow-wrap: anywhere; }
+.pager { flex-wrap: wrap; gap: 8px; }

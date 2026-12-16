@@ -5,6 +5,8 @@ import { ArrowDownRight, ArrowUpRight, ChevronLeft, ChevronRight, CircleAlert, F
 import { bootstrapMetrics, budgetMetrics, budgets, calculateReviewPlan, productMetrics } from "@/lib/evaluation";
 import type { PackageRecord, PackageResponse } from "@/lib/types";
 
+import { download, packageCsv, planCsv } from "@/lib/reports";
+
 const totalPackages = 221667;
 
 function money(value: number) {
@@ -30,11 +32,41 @@ function App() {
   const [apiError, setApiError] = useState("");
   const [reload, setReload] = useState(0);
 
+  const [checked, setChecked] = useState<PackageRecord[]>([]);
+  const [saved, setSaved] = useState("");
+  const storageKey = "pharmaopt.plan.2025";
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (!raw) return;
+      const data = JSON.parse(raw);
+      const valid = (n: number, step: number, max: number) =>
+        Number.isInteger(n) && n >= step && n <= max && n % step === 0;
+      if (["v04", "v05"].includes(data.model) && valid(data.budget, 10000, 2000000)
+          && valid(data.reviewCost, 100, 5000) && valid(data.capacity, 100, 5000)) {
+        setModel(data.model);
+        setBudget(data.budget);
+        setReviewCost(data.reviewCost);
+        setCapacity(data.capacity);
+        setSaved("Loaded saved settings.");
+      }
+    } catch { setSaved("Saved settings unavailable. Using defaults."); }
+  }, []);
+
+  function savePlan() {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify({ model, budget, reviewCost, capacity }));
+      setSaved("Settings saved on this browser.");
+    } catch { setSaved("Browser storage unavailable. Download the plan to keep it."); }
+  }
+
   const { selectedCount, cost, remaining } = calculateReviewPlan(budget, reviewCost, capacity, totalPackages);
   const tierCounts = [Math.min(selectedCount, 100), Math.max(0, Math.min(selectedCount - 100, 150)), Math.max(0, selectedCount - 250)];
 
   useEffect(() => {
     const controller = new AbortController();
+    setSelectedPackage(null);
     setLoadingExplorer(true);
     setApiError("");
     const timer = setTimeout(() => {
@@ -51,7 +83,7 @@ function App() {
         .catch(() => {
           if (controller.signal.aborted) return;
           setExplorer(null);
-          setApiError("Explorer results could not be loaded. Try Reset to reload the package data.");
+          setApiError("Explorer results could not be loaded. Retry to keep your filters.");
           setLoadingExplorer(false);
         });
     }, 180);
@@ -64,6 +96,7 @@ function App() {
   }
 
   function changeModel(next: "v04" | "v05") {
+    setChecked([]);
     setModel(next);
     setExplorerPage(1);
     setSelectedPackage(null);
@@ -107,7 +140,7 @@ function App() {
         </section>
 
         <div className="main">
-          {apiError && <div className="notice error" role="alert"><CircleAlert size={16} /> {apiError}</div>}
+
           <section className="section">
             <div className="section-heading"><div><div className="eyebrow">01 / At a glance</div><h2>A clearer starting point.</h2></div><p>Explore the same core ideas as the Streamlit prototype in a calmer, more approachable workspace. The numbers below are fixed to the validated 2025 research artifact.</p></div>
             <div className="kpi-grid">
@@ -135,9 +168,14 @@ function App() {
                 <label>Available review budget <span className="control-value">{money(budget)}</span><input type="range" min="10000" max="2000000" step="10000" value={budget} onChange={(event) => setBudget(Number(event.target.value))} /></label>
                 <label>Assumed review cost per package <span className="control-value">{money(reviewCost)}</span><input type="range" min="100" max="5000" step="100" value={reviewCost} onChange={(event) => setReviewCost(Number(event.target.value))} /></label>
                 <label>Team capacity <span className="control-value">{capacity.toLocaleString()} packages</span><input type="range" min="100" max="5000" step="100" value={capacity} onChange={(event) => setCapacity(Number(event.target.value))} /></label>
-                <div className="notice"><ShieldCheck size={16} /> This planner selects by saved score order. It does not place orders, spend money, or create a shortage probability.</div>
+                <div className="notice"><ShieldCheck size={16} /> This plan uses the full cohort. Changing models clears checked packages. It does not place orders, spend money, or create a shortage probability.</div>
               </div>
               <div className="planner-result">
+                <div className="table-tools">
+                  <button className="button button-primary" onClick={() => download("plan-" + model, planCsv(model, budget, reviewCost, capacity, totalPackages))}>Download plan summary CSV</button>
+                  <button className="button button-ghost" onClick={savePlan}>Save settings locally</button>
+                  <span role="status">{saved}</span>
+                </div>
                 <div className="big-result"><small>Packages selected for hypothetical review</small><strong>{selectedCount.toLocaleString()}</strong><span>using {modelName(model)} and deterministic rank order</span></div>
                 <div className="mini-grid"><div className="card"><div className="kpi-label">Assumed cost</div><strong>{money(cost)}</strong></div><div className="card"><div className="kpi-label">Budget remaining</div><strong>{money(remaining)}</strong></div><div className="card"><div className="kpi-label">Share of cohort</div><strong>{(selectedCount / totalPackages * 100).toFixed(2)}%</strong></div></div>
                 <div className="card"><div className="chart-title">Priority tiers</div><p className="chart-sub">Organizing buckets, not clinically validated risk categories.</p><div className="tier-list">{["Tier 1 · ranks 1–100", "Tier 2 · ranks 101–250", "Tier 3 · remaining"].map((tier, index) => <div className="tier-row" key={tier}><span>{tier.split(" · ")[0]}</span><div className="tier-track"><div className="tier-fill" style={{ width: `${tierCounts[index] / maxTier * 100}%` }} /></div><strong>{tierCounts[index]}</strong></div>)}</div></div>
@@ -148,8 +186,21 @@ function App() {
           <section className="section" id="explorer">
             <div className="section-heading"><div><div className="eyebrow">03 / Drug explorer</div><h2>Inspect the queue.</h2></div><p>Search the server-side package index by NDC, generic name, brand, or FDA labeler. Only the current page is sent to the browser.</p></div>
             <div className="card">
-              <div className="table-tools"><div className="search" style={{ display: "flex", gap: 8, alignItems: "center" }}><Search size={16} color="#647777" /><input aria-label="Search packages" value={explorerQuery} onChange={(event) => { setExplorerQuery(event.target.value); setExplorerPage(1); }} placeholder="Search package, drug, brand, or labeler" style={{ border: 0, outline: 0, width: "100%", background: "transparent" }} /></div><button className={eventOnly ? "button button-primary" : "button button-ghost"} onClick={() => { setEventOnly((value) => !value); setExplorerPage(1); }}>Historical flags only</button><button className="button button-ghost" onClick={() => { setExplorerQuery(""); setEventOnly(false); setExplorerPage(1); setReload((value) => value + 1); }}>Reset</button></div>
-              {loadingExplorer ? <div className="notice">Loading the next server-side page…</div> : <>{!apiError && explorer?.total === 0 && <div className="notice" role="status">No packages match these filters. Try another search or Reset.</div>}<div className="table-wrap"><table><thead><tr><th>Rank</th><th>Package NDC</th><th>Generic name</th><th>FDA labeler</th><th>Score</th><th>Event</th><th>Details</th></tr></thead><tbody>{explorerRows.map((row) => <tr key={row.package_ndc}><td className="highlight">#{row.risk_rank.toLocaleString()}</td><td>{row.package_ndc}</td><td>{row.generic_name}</td><td>{row.labeler_name}</td><td>{row[model === "v04" ? "risk_score_v04" : "risk_score_v05"].toFixed(4)}</td><td>{row.fda_event_any ? <span className="pill">Flagged</span> : "—"}</td><td><button className="button button-ghost" style={{ padding: "7px 10px", fontSize: 12 }} onClick={() => setSelectedPackage(row)}>Open</button></td></tr>)}</tbody></table></div><div className="pager"><span>{explorer ? `${explorer.total.toLocaleString()} matching packages` : "Loading"} · page {explorerPage}</span><div><button onClick={() => setExplorerPage((page) => Math.max(1, page - 1))} disabled={explorerPage === 1}><ChevronLeft size={15} aria-label="Previous page" /></button> <button onClick={() => setExplorerPage((page) => page + 1)} disabled={!explorer || explorerPage * 12 >= explorer.total}><ChevronRight size={15} aria-label="Next page" /></button></div></div></>}
+              <div className="table-tools"><div className="search" style={{ display: "flex", gap: 8, alignItems: "center" }}><Search size={16} color="#647777" /><input maxLength={128} aria-label="Search packages" value={explorerQuery} onChange={(event) => { setExplorerQuery(event.target.value); setExplorerPage(1); }} placeholder="Search package, drug, brand, or labeler" style={{ border: 0, width: "100%", background: "transparent" }} /></div><button aria-pressed={eventOnly} className={eventOnly ? "button button-primary" : "button button-ghost"} onClick={() => { setEventOnly((value) => !value); setExplorerPage(1); }}>Historical flags only</button><button className="button button-ghost" onClick={() => { setExplorerQuery(""); setEventOnly(false); setExplorerPage(1); setReload((value) => value + 1); }}>Reset</button></div>
+              <p className="chart-sub">Checks persist across pages and filters for {modelName(model)}. Reset clears filters only.</p>
+              <div className="table-tools">
+                <button className="button button-primary" disabled={!checked.length} onClick={() => download("packages-" + model, packageCsv(model, checked))}>Download checked CSV ({checked.length})</button>
+                <button className="button button-ghost" disabled={!checked.length} onClick={() => setChecked([])}>Clear checks</button>
+              </div>
+              {apiError ? <div className="notice error" role="alert"><CircleAlert size={16} /> {apiError}
+                <button className="button button-ghost" onClick={() => setReload(value => value + 1)}>Retry</button>
+              </div> : loadingExplorer ? <div role="status" className="notice">Loading the next server-side page…</div> : <>{!apiError && explorer?.total === 0 && <div className="notice" role="status">No packages match these filters. Try another search or Reset.</div>}<div className="table-wrap"><table><thead><tr><th>Select</th><th>Rank</th><th>Package NDC</th><th>Generic name</th><th>FDA labeler</th><th>Score</th><th>Event</th><th>Details</th></tr></thead><tbody>{explorerRows.map((row) => <tr key={row.package_ndc}>
+                <td><input type="checkbox" aria-label={"Select " + row.package_ndc}
+                  checked={checked.some(item => item.package_ndc === row.package_ndc)}
+                  onChange={event => {
+                    const include = event.target.checked;
+                    setChecked(items => include ? [...items, row] : items.filter(item => item.package_ndc !== row.package_ndc));
+                  }} /></td><td className="highlight">#{row.risk_rank.toLocaleString()}</td><td>{row.package_ndc}</td><td>{row.generic_name}</td><td>{row.labeler_name}</td><td>{row[model === "v04" ? "risk_score_v04" : "risk_score_v05"].toFixed(4)}</td><td>{row.fda_event_any ? <span className="pill">Flagged</span> : "—"}</td><td><button className="button button-ghost" style={{ padding: "7px 10px", fontSize: 12 }} onClick={() => setSelectedPackage(row)}>Open</button></td></tr>)}</tbody></table></div><div className="pager"><span>{explorer ? `${explorer.total.toLocaleString()} matching packages` : "Loading"} · page {explorerPage}</span><div><button aria-label="Previous page" onClick={() => setExplorerPage((page) => Math.max(1, page - 1))} disabled={explorerPage === 1}><ChevronLeft size={15} aria-label="Previous page" /></button> <button aria-label="Next page" onClick={() => setExplorerPage((page) => page + 1)} disabled={!explorer || explorerPage * 12 >= explorer.total}><ChevronRight size={15} aria-label="Next page" /></button></div></div></>}
               {selectedPackage && <div className="detail card"><div className="section-heading"><div><div className="eyebrow">Package detail</div><h3>{selectedPackage.generic_name}</h3></div><button className="button button-ghost" onClick={() => setSelectedPackage(null)}>Close</button></div><div className="detail-grid"><div className="detail-item"><small>Package NDC</small><strong>{selectedPackage.package_ndc}</strong></div><div className="detail-item"><small>Brand</small><strong>{selectedPackage.brand_name}</strong></div><div className="detail-item"><small>Dosage form</small><strong>{selectedPackage.dosage_form}</strong></div><div className="detail-item"><small>Historical indicator</small><strong>{selectedPackage.fda_event_any ? "FDA-linked flag" : "No flag in cohort"}</strong></div><div className="detail-item"><small>v0.4 score</small><strong>{selectedPackage.risk_score_v04.toFixed(6)}</strong></div><div className="detail-item"><small>v0.5 score</small><strong>{selectedPackage.risk_score_v05.toFixed(6)}</strong></div><div className="detail-item"><small>Discontinuation candidate</small><strong>{selectedPackage.discontinuation_notice_candidate ? "Yes" : "No"}</strong></div><div className="detail-item"><small>Non-discontinuation candidate</small><strong>{selectedPackage.non_discontinuation_event_candidate ? "Yes" : "No"}</strong></div></div></div>}
             </div>
           </section>
