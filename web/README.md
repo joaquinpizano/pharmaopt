@@ -113,6 +113,5 @@ findings after compatible lockfile updates. Repeat both for each release.
 
 ## Brand assets
 
-- [`public/logo.svg`](./public/logo.svg) is the full wordmark.
-- [`public/logo-mark.svg`](./public/logo-mark.svg) is the icon-only variation.
-- [`src/app/icon.svg`](./src/app/icon.svg) supplies the browser favicon.
+- [Official artwork](./public/pharmaopt.png) supplies the header asset `public/wordmark.webp` and the [sharing thumbnail](./public/pharmaopt-share.png).
+- The modular symbol appears in `src/app/icon.png`, `public/apple-touch-icon.png` and the Windows shortcut icon `public/logo.ico`.
