@@ -34,11 +34,11 @@ function App() {
 
   const [checked, setChecked] = useState<PackageRecord[]>([]);
   const [saved, setSaved] = useState("");
-  const storageKey = "pharmaopt.plan.2025";
+  const preferencesName = "pharmaopt.plan.2025";
 
   useEffect(() => {
     try {
-      const raw = localStorage.getItem(storageKey);
+      const raw = localStorage.getItem(preferencesName);
       if (!raw) return;
       const data = JSON.parse(raw);
       const valid = (n: number, step: number, max: number) =>
@@ -56,7 +56,7 @@ function App() {
 
   function savePlan() {
     try {
-      localStorage.setItem(storageKey, JSON.stringify({ model, budget, reviewCost, capacity }));
+      localStorage.setItem(preferencesName, JSON.stringify({ model, budget, reviewCost, capacity }));
       setSaved("Settings saved on this browser.");
     } catch { setSaved("Browser storage unavailable. Download the plan to keep it."); }
   }
